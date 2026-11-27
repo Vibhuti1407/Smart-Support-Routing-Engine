@@ -14,8 +14,8 @@ from ai_engine.predictor import predict_email_routing
 # GMAIL_USER = os.getenv("GMAIL_USER", "your_project_email@gmail.com")
 # GMAIL_PASS = os.getenv("GMAIL_PASS", "your_app_password")  # Use Google App Passwords
 
-GMAIL_USER = os.getenv("GMAIL_USER", "framespot14@gmail.com")
-GMAIL_PASS = os.getenv("GMAIL_PASS", "rddg yaee ybhh wnik")
+GMAIL_USER = os.getenv("GMAIL_USER", "")
+GMAIL_PASS = os.getenv("GMAIL_PASS", "")
 
 POLL_INTERVAL_SECONDS = int(os.getenv("POLL_INTERVAL_SECONDS", "1800"))
 USE_MOCK_FALLBACK = os.getenv("USE_MOCK_FALLBACK", "false").lower() == "true"

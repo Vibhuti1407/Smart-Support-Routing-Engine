@@ -1,51 +1,65 @@
-import os
-import pandas as pd
+from ai_engine.model import EmailClassifierPipeline
+from ai_engine.pretrain_new import load_all_datasets
 from database.connection import get_db_session
 from database.models import Feedback, Ticket
-from ai_engine.model import EmailClassifierPipeline
+import threading
 
-def execute_live_reinforcement_tuning():
-    print("🔄 Initiating Live Reinforcement Retraining Loop...")
-    session = get_db_session()
-    
-    # 1. Fetch historical human corrections from the RL feedback table
-    feedback_logs = session.query(Feedback).all()
-    
-    if len(feedback_logs) < 5: 
-        # Safety gate: Wait until we have enough corrections to avoid overfitting to a single sample
-        print(f"ℹ Retraining skipped. Only {len(feedback_logs)} updates found. Need at least 5 corrections.")
-        session.close()
+_RETRAIN_LOCK = threading.Lock()
+
+def execute_live_reinforcement_tuning(min_feedback: int = 5, base_sample_size: int = 1500):
+    if not _RETRAIN_LOCK.acquire(blocking=False):
+        print("⏳ Retraining already in progress; skipping duplicate trigger.")
         return
 
-    print(f"📈 Extracting {len(feedback_logs)} human overrides to recalculate reward weights...")
+    try:   
+        print("🔄 Initiating Live Reinforcement Retraining Loop...")
+        session = get_db_session()
+        try:
+            feedback_logs = session.query(Feedback).all()
+            if len(feedback_logs) < min_feedback:
+                print(
+                    f"ℹ Retraining skipped. Only {len(feedback_logs)} updates found."
+                    f" Need at least {min_feedback}."
+                )
+                return
 
-    corrected_texts = []
-    corrected_depts = []
-    corrected_prios = []
+            texts, depts, prios = [], [], []
+            seen_ticket_ids = set()
 
-    for log in feedback_logs:
-        # Retrieve the original text associated with the flagged mistake
-        ticket = session.query(Ticket).filter_by(ticket_id=log.ticket_id).first()
-        if ticket:
-            corrected_texts.append(ticket.body)
-            # Use the corrected choice provided by the human manager
-            corrected_depts.append(log.human_corrected_dept)
-            corrected_prios.append(ticket.priority)
+            for log in feedback_logs:
+                if log.ticket_id in seen_ticket_ids:
+                    continue
+                ticket = session.query(Ticket).filter_by(ticket_id=log.ticket_id).first()
+                if ticket and ticket.body:
+                    seen_ticket_ids.add(log.ticket_id)
+                    texts.append(ticket.body)
+                    depts.append(log.human_corrected_dept)
+                    prios.append(ticket.priority or "Medium")
+        finally:
+            session.close()
 
-    session.close()
+        # Mix in baseline dataset rows to prevent catastrophic forgetting
+        try:
+            base_df = load_all_datasets()
+            if not base_df.empty:
+                sample_n = min(len(base_df), base_sample_size)
+                sampled = base_df.sample(n=sample_n, random_state=42)
+                texts.extend(sampled["text"].tolist())
+                depts.extend(sampled["department"].tolist())
+                prios.extend(sampled["priority"].tolist())
+        except Exception as e:
+            print(f"⚠️ Could not load baseline dataset for replay mix: {e}")
 
-    # 2. Re-instantiate the model pipeline
-    pipeline = EmailClassifierPipeline.load_model()
-    if not pipeline:
+        if not texts:
+            print("⚠️ No training samples available; skipping retrain.")
+            return
+
         pipeline = EmailClassifierPipeline()
-
-    # 3. Dynamic Fine-Tuning 
-    # For a production setup, you would mix these new corrections back into a balanced subset of your 
-    # original Kaggle training data to prevent catastrophic forgetting.
-    pipeline.train(corrected_texts, corrected_depts, corrected_prios)
-    pipeline.save_model()
-    
-    print("🎯 Reinforcement optimization loop completed successfully. Live weights updated.")
+        pipeline.train(texts, depts, prios)
+        pipeline.save_model()
+        print("🎯 Reinforcement optimization loop completed. Live weights updated.")
+    finally:
+        _RETRAIN_LOCK.release()
 
 if __name__ == "__main__":
-    execute_live_reinforcement_tuning()
+  execute_live_reinforcement_tuning()

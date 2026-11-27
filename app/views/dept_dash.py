@@ -1,6 +1,9 @@
 import streamlit as st
 import pandas as pd
 from datetime import datetime, timedelta
+from services.gmail_sender import send_resolution_email
+import threading
+from ai_engine.live_retrain import execute_live_reinforcement_tuning
 
 def render_department_view(db_session, Ticket, Feedback, user_department):
     st.markdown("""
@@ -204,8 +207,11 @@ def render_department_view(db_session, Ticket, Feedback, user_department):
                     if next_status == "Completed":
                         target_ticket.completion_time = datetime.now()
                         target_ticket.resolution_notes = reason
-                        st.toast(f"📧 Notification successfully delivered to {target_ticket.sender}!", icon="✨")
-                    
+                        sent = send_resolution_email(target_ticket.sender, target_ticket.subject, reason)
+                        if sent:
+                            st.toast(f"📧 Resolution email sent to {target_ticket.sender}!", icon="✨")
+                        else:
+                            st.toast("Ticket completed; email logged/simulated (check SMTP config).",icon="📝",)                        
                     db_session.commit()
                     st.success(f"Ticket context #{selected_id} updated successfully.")
                     st.rerun()
@@ -228,6 +234,12 @@ def render_department_view(db_session, Ticket, Feedback, user_department):
                     target_ticket.assigned_department = wrong_dept_target
                     target_ticket.status = "Assigned"
                     db_session.commit()
+                    
+                    def trigger_retrain_in_background():
+                        worker = threading.Thread(target=execute_live_reinforcement_tuning, daemon=True)
+                        worker.start()
+                    
+                    trigger_retrain_in_background()
                     
                     st.toast(f"Negative feedback weight cached. Ticket reassigned to {wrong_dept_target}.", icon="🤖")
                     st.rerun()

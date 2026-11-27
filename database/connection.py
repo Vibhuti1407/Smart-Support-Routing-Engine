@@ -1,15 +1,13 @@
 import os
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import declarative_base, sessionmaker
+
 
 def _get_database_url() -> str:
-  # 1. Check standard environment variable first
   url = os.getenv("DATABASE_URL")
   if url:
-    # Some hosts provide postgres:// instead of postgresql://
     return url.replace("postgres://", "postgresql://", 1)
 
-  # 2. Check Streamlit secrets if running inside Streamlit
   try:
     import streamlit as st
 
@@ -20,7 +18,6 @@ def _get_database_url() -> str:
   except Exception:
     pass
 
-  # 3. Fallback to local SQLite file
   base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
   db_path = os.path.join(base_dir, "data", "project_db.sqlite")
   return f"sqlite:///{db_path}"
@@ -31,7 +28,10 @@ connect_args = (
     {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 )
 
-engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
+engine = create_engine(
+    DATABASE_URL, connect_args=connect_args, pool_pre_ping=True
+)
+Base = declarative_base()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

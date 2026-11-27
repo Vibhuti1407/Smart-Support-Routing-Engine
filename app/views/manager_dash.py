@@ -2,6 +2,8 @@ import streamlit as st
 import pandas as pd
 from datetime import datetime, timedelta
 from app.components.charts import render_analytics_dashboard
+import threading
+from ai_engine.live_retrain import execute_live_reinforcement_tuning
 
 def render_manager_view(db_session, Ticket, Feedback):
     st.markdown("""
@@ -205,16 +207,17 @@ def render_manager_view(db_session, Ticket, Feedback):
                         col_dept, col_prio = st.columns(2)
                         with col_dept:
                             all_depts = ["Technical Support", "Billing & Payments", "Human Resources", "Sales"]
-                            current_dept_idx = all_depts.index(target_ticket.assigned_department) if target_ticket.assigned_department in all_depts else 0
+                            # current_dept_idx = all_depts.index(target_ticket.assigned_department) if target_ticket.assigned_department in all_depts else 0
                             depts_list = [d for d in all_depts if d != target_ticket.assigned_department]
-                            new_dept = st.selectbox("Reassign Department Pipeline:", depts_list, index=current_dept_idx)
+                            new_dept = st.selectbox("Reassign Department Pipeline:", depts_list, index=0)
                         with col_prio:
-                            prios_list = priorities[1:] 
+                            prios_list = ["Critical", "High", "Medium", "Low"] 
                             current_prio_idx = prios_list.index(target_ticket.priority) if target_ticket.priority in prios_list else 0
                             new_prio = st.selectbox("Override Priority Level:", prios_list, index=current_prio_idx)
 
                         if st.button("Commit Human Override & Train AI", type="primary", key=f"btn_{unique_suffix}"):
-                            if target_ticket.assigned_department != new_dept:
+                            dept_changed = target_ticket.assigned_department != new_dept
+                            if dept_changed:
                                 fb_entry = Feedback(
                                     ticket_id=target_ticket.ticket_id,
                                     ai_predicted_dept=target_ticket.assigned_department,
@@ -226,6 +229,13 @@ def render_manager_view(db_session, Ticket, Feedback):
                             target_ticket.assigned_department = new_dept
                             target_ticket.priority = new_prio
                             db_session.commit()
+                            
+                            if dept_changed:
+                                def trigger_retrain_in_background():
+                                    worker = threading.Thread(target=execute_live_reinforcement_tuning, daemon=True)
+                                    worker.start()
+                                
+                                trigger_retrain_in_background()
                             
                             st.toast(f"Ticket #{selected_id} updated. Penalty reward pushed to training stack.", icon="🚀")
                             st.rerun()
