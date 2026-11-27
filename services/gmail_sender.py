@@ -3,6 +3,18 @@ import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
+def get_secret(key: str, default: str = "") -> str:
+    val = os.getenv(key)
+    if val:
+        return val
+    try:
+        import streamlit as st
+        if key in st.secrets:
+            return str(st.secrets[key])
+    except Exception:
+        pass
+    return default
+
 GMAIL_USER = os.getenv("GMAIL_USER", "your_project_email@gmail.com")
 GMAIL_PASS = os.getenv("GMAIL_PASS", "your_app_password")
 

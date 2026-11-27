@@ -7,7 +7,7 @@ def hash_password(password):
     return hashlib.sha256(str.encode(password)).hexdigest()
 
 def init_auth(db_session, User_Model):
-    st.set_page_config(page_title="AI Email Routing System", page_icon="📥", layout="wide")
+    st.set_page_config(page_title="Smart Support Routing Engine", page_icon="📥", layout="wide")
 
     # Initialize session state keys
     if "authenticated" not in st.session_state:

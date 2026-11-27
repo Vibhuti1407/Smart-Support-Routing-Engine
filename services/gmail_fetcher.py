@@ -1,72 +1,113 @@
+import sys
 import time
 import os
+import re
 import imaplib
 import email
+from email.header import decode_header
 from datetime import datetime
 from database.connection import get_db_session
 from database.models import Ticket
 from ai_engine.predictor import predict_email_routing
 
-# Basic Configuration Hooks (Populate these in config.py or env vars later)
-GMAIL_USER = os.getenv("GMAIL_USER", "framespot14@gmail.com")
-GMAIL_PASS = os.getenv("GMAIL_PASS", "rddg yaee ybhh wnik") # Use Google App Passwords
+# Basic Configuration Hooks 
+GMAIL_USER = os.getenv("GMAIL_USER", "")
+GMAIL_PASS = os.getenv("GMAIL_PASS", "")
 
-def fetch_live_emails():
-    """Attempts to fetch real unread emails from your Gmail Inbox via IMAP."""
-    print("🔌 Connecting to Gmail IMAP servers...")
-    try:
-        mail = imaplib.IMAP4_SSL("imap.gmail.com")
-        mail.login(GMAIL_USER, GMAIL_PASS)
-        mail.select("inbox")
-        
-        # Search for all unread ("UNSEEN") messages
-        status, response = mail.search(None, "UNSEEN")
-        if status != "OK":
-            return []
-        
-        email_ids = response[0].split()
-        if not email_ids:
-            print("📭 Inbox clean. No new unread customer emails found.")
-            return []
-            
-        new_tickets = []
-        for e_id in email_ids:
-            # Fetch full message body layout structures
-            status, msg_data = mail.fetch(e_id, "(RFC822)")
-            for response_part in msg_data:
-                if isinstance(response_part, tuple):
-                    msg = email.message_from_bytes(response_part[1])
-                    sender = msg["from", "Unknown Sender"]
-                    subject = msg["subject", "No Subject"]
-                    
-                    # Extract string bodies safely from parts payload
-                    body = ""
-                    if msg.is_multipart():
-                        for part in msg.walk():
-                            # if part.get_content_type() == "text/plain":
-                            #     body = part.get_payload(decode=True).decode()
-                            #     break
-                            content_type = part.get_content_type()
-                            content_disposition = str(part.get("Content-Disposition"))
-                            if content_type == "text/plain" and "attachment" not in content_disposition:
-                                payload = part.get_payload(decode=True)
-                                if payload:
-                                    body = payload.decode(errors="ignore")
-                                    break
-                    else:
-                        # body = msg.get_payload(decode=True).decode()
-                        
-                        payload = msg.get_payload(decode=True)
-                        if payload:
-                            body = payload.decode(errors="ignore")
-                        
-                    new_tickets.append({"sender": sender, "subject": subject, "body": body.strip() or subject})
-                    
-        return new_tickets
-    except Exception as e:
-        print(f"⚠️ Gmail Connection Refused: {e}")
-        print("💡 Falling back to synthetic mock email simulation mode for testing...")
-        return generate_mock_incoming_emails()
+POLL_INTERVAL_SECONDS = int(os.getenv("POLL_INTERVAL_SECONDS", "1800"))
+USE_MOCK_FALLBACK = os.getenv("USE_MOCK_FALLBACK", "false").lower() == "true"
+
+PROMO_SENDER_PATTERNS = [
+    r"\bnoreply\b",
+    r"\bno-reply\b",
+    r"\bnewsletter\b",
+    r"\bmarketing\b",
+    r"\bpromotions?\b",
+    r"\bpromo\b",
+    r"\bdeals?\b",
+    r"\boffers?\b",
+    r"\bdigest\b",
+]
+
+PROMO_TEXT_PATTERNS = [
+    r"\bunsubscribe\b",
+    r"\bmanage preferences\b",
+    r"\bopt[\s-]?out\b",
+    r"\bview in browser\b",
+    r"\b\d+\s*%\s*off\b",
+    r"\bflash sale\b",
+    r"\bspecial offer\b",
+    r"\blimited[\s-]?time offer\b",
+    r"\bexclusive deal\b",
+    r"\bpromo code\b",
+    r"\bcoupon\b",
+    r"\bclearance sale\b",
+    r"\bshop now\b",
+    r"\bbuy now\b",
+    r"\bclaim your\b",
+]
+
+
+def _decode_mime_header(value: str | None) -> str:
+    if not value:
+        return ""
+    parts = decode_header(value)
+    decoded = []
+    for part, encoding in parts:
+        if isinstance(part, bytes):
+            decoded.append(part.decode(encoding or "utf-8", errors="ignore"))
+        else:
+            decoded.append(str(part))
+    return "".join(decoded).strip()
+
+
+def is_promotional_email(msg, sender: str, subject: str, body: str) -> bool:
+    """Returns True if the email appears to be a promotion, newsletter, or marketing blast."""
+    # 1. Check standard bulk/newsletter email headers
+    if msg.get("List-Unsubscribe") or msg.get("X-Campaign") or msg.get("X-Mailer-Campaign"):
+        return True
+
+    precedence = str(msg.get("Precedence", "")).lower()
+    if precedence in {"bulk", "list", "junk"}:
+        return True
+
+    # 2. Check sender address for common automated/marketing patterns
+    sender_lower = (sender or "").lower()
+    if any(re.search(pat, sender_lower) for pat in PROMO_SENDER_PATTERNS):
+        return True
+
+    # 3. Check subject + body for promotional keywords/offers
+    combined_text = f"{subject or ''} {body or ''}".lower()
+    promo_hits = sum(1 for pat in PROMO_TEXT_PATTERNS if re.search(pat, combined_text))
+
+    # Unsubscribe + marketing phrasing strongly indicates a promotion/newsletter
+    if "unsubscribe" in combined_text and promo_hits >= 1:
+        return True
+
+    # Multiple promotional/sales-blast phrases together
+    if promo_hits >= 2:
+        return True
+
+    return False
+
+
+def _extract_body(msg) -> str:
+    body = ""
+    if msg.is_multipart():
+        for part in msg.walk():
+            content_type = part.get_content_type()
+            disposition = str(part.get("Content-Disposition", "")).lower()
+            if content_type == "text/plain" and "attachment" not in disposition:
+                payload = part.get_payload(decode=True)
+                if payload:
+                    body = payload.decode(errors="ignore")
+                    break
+    else:
+        payload = msg.get_payload(decode=True)
+        if payload:
+            body = payload.decode(errors="ignore")
+    return body.strip()
+
 
 def generate_mock_incoming_emails():
     """Generates realistic e-commerce customer emails matching your 5 departments."""
@@ -98,38 +139,131 @@ def generate_mock_incoming_emails():
         }
     ]
 
-def process_and_route_emails():
-    """Orchestrates the background worker pipeline."""
-    db_session = get_db_session()
-    raw_emails = fetch_live_emails()
-    
-    for mail_item in raw_emails:
-        # Feed text to your AI Model
-        predicted_dept, predicted_prio = predict_email_routing(mail_item["body"])
-        
-        # Map fields to database schema entry
-        new_ticket = Ticket(
-            sender=mail_item["sender"],
-            subject=mail_item["subject"],
-            body=mail_item["body"],
-            assigned_department=predicted_dept,
-            priority=predicted_prio,
-            status="Assigned",
-            arrival_time=datetime.now()
+def fetch_and_store_emails():
+    """Fetches UNSEEN emails, classifies them, stores tickets, and marks processed emails as \\Seen."""
+    if not GMAIL_USER or not GMAIL_PASS:
+        print(
+            "⚠️ GMAIL_USER or GMAIL_PASS environment variables are not set."
+            " Skipping live IMAP fetch."
         )
-        
-        db_session.add(new_ticket)
-        print(f"📥 Successfully routed email from [{mail_item['sender']}] to [{predicted_dept}] Queue (Priority: {predicted_prio}).")
-        
-    db_session.commit()
-    db_session.close()
+        if USE_MOCK_FALLBACK:
+            _store_email_items(generate_mock_incoming_emails())
+        return
 
-if __name__ == "__main__":
-    print("🏃 Starting Background Email Automation Worker...")
+    mail = None
     try:
+        print("🔌 Connecting to Gmail IMAP servers...")
+        mail = imaplib.IMAP4_SSL("imap.gmail.com")
+        mail.login(GMAIL_USER, GMAIL_PASS)
+        mail.select("inbox")
+
+        status, response = mail.search(None, "UNSEEN")
+        if status != "OK" or not response or not response[0]:
+            print("📭 Inbox clean. No new unread customer emails found.")
+            return
+
+        email_ids = response[0].split()
+        if not email_ids:
+            print("📭 Inbox clean. No new unread customer emails found.")
+            return
+
+        tickets_to_create = []
+        seen_candidates = []
+
+        for e_id in email_ids:
+            fetch_status, msg_data = mail.fetch(e_id, "(RFC822)")
+            if fetch_status != "OK" or not msg_data:
+                continue
+
+            for response_part in msg_data:
+                if isinstance(response_part, tuple):
+                    msg = email.message_from_bytes(response_part[1])
+                    sender = _decode_mime_header(msg.get("from"))
+                    subject = _decode_mime_header(msg.get("subject"))
+                    body = _extract_body(msg)
+
+                    if is_promotional_email(msg, sender, subject, body):
+                        print(
+                            f"🚫 Skipped promotional email from [{sender}] | Subject:"
+                            f" {subject}"
+                        )
+                        mail.store(e_id, "+FLAGS", "\\Seen")
+                        continue
+
+                    tickets_to_create.append({
+                        "sender": sender,
+                        "subject": subject or "No Subject",
+                        "body": body or subject,
+                    })
+                    seen_candidates.append(e_id)
+
+        if tickets_to_create:
+            stored_count = _store_email_items(tickets_to_create)
+            if stored_count > 0:
+                for e_id in seen_candidates:
+                    mail.store(e_id, "+FLAGS", "\\Seen")
+
+    except Exception as e:
+        print(f"⚠️ Gmail IMAP Error: {e}")
+        if USE_MOCK_FALLBACK:
+            print("💡 USE_MOCK_FALLBACK is true; inserting mock emails for testing...")
+            _store_email_items(generate_mock_incoming_emails())
+    finally:
+        if mail is not None:
+            try:
+                mail.logout()
+            except Exception:
+                pass
+
+
+def _store_email_items(email_items: list[dict]) -> int:
+    db_session = get_db_session()
+    created = 0
+    try:
+        for mail_item in email_items:
+            predicted_dept, predicted_prio = predict_email_routing(mail_item["body"])
+            new_ticket = Ticket(
+                sender=mail_item["sender"],
+                subject=mail_item["subject"],
+                body=mail_item["body"],
+                assigned_department=predicted_dept,
+                priority=predicted_prio,
+                status="Assigned",
+                arrival_time=datetime.now(),
+            )
+            db_session.add(new_ticket)
+            created += 1
+            print(
+                f"📥 Routed email from [{mail_item['sender']}] ->"
+                f" [{predicted_dept}] (Priority: {predicted_prio})"
+            )
+
+        db_session.commit()
+        return created
+    except Exception as e:
+        db_session.rollback()
+        print(f"❌ Database error while storing tickets: {e}")
+        return 0
+    finally:
+        db_session.close()
+
+     
+if __name__ == "__main__":
+    if "--once" in sys.argv:
+        fetch_and_store_emails()
+    else:
+        print(
+            "🏃 Starting Background Email Automation Worker"
+            f" (interval={POLL_INTERVAL_SECONDS}s)..."
+        )
         while True:
-            process_and_route_emails()
-            print("⏳ Sleeping for 30 minutes before checking inbox again... (Press Ctrl+C to stop)")
-            time.sleep(1800)
-    except KeyboardInterrupt:
-        print("\n🛑 Background worker stopped safely.")
+            try:
+                fetch_and_store_emails()
+            except Exception as loop_err:
+                print(f"⚠️ Unexpected worker loop error: {loop_err}")
+            print(
+                f"⏳ Sleeping for {POLL_INTERVAL_SECONDS} seconds before next inbox"
+                " check..."
+            )
+            time.sleep(POLL_INTERVAL_SECONDS)
+

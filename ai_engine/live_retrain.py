@@ -1,5 +1,5 @@
 from ai_engine.model import EmailClassifierPipeline
-from ai_engine.pretrain_new import load_all_datasets
+from ai_engine.pretrain import load_all_datasets
 from database.connection import get_db_session
 from database.models import Feedback, Ticket
 import threading

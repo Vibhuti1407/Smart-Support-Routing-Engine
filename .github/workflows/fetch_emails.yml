@@ -32,4 +32,4 @@ jobs:
           GMAIL_PASS: ${{ secrets.GMAIL_PASS }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           USE_MOCK_FALLBACK: "false"
-        run: python -m services.gmail_fetcher_new --once
+        run: python -m services.gmail_fetcher --once
