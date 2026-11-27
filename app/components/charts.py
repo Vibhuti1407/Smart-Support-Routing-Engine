@@ -53,7 +53,7 @@ def render_analytics_dashboard(df):
         )
 
         # Display values directly on the chart segments
-        fig_pie.update_traces(textinfo="percent+label", textposition="inside", showlegend=False )
+        fig_pie.update_traces(textinfo="percent+label", textposition="inside", showlegend=False, insidetextfont=dict(color="white") )
 
         # Layout adjustment for dark theme and responsiveness
         fig_pie.update_layout( height=350,
