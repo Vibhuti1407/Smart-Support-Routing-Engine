@@ -1,9 +1,9 @@
 name: Fetch and Route Support Emails
 
 on:
-  schedule:
-    # Runs every 30 minutes (UTC). Adjust cron expression as needed.
-    - cron: "*/30 * * * *"
+  # schedule:
+  #   # Runs every 30 minutes (UTC). Adjust cron expression as needed.
+  #   - cron: "*/30 * * * *"
   workflow_dispatch:
     # Lets you trigger a run manually from the GitHub Actions tab
 
