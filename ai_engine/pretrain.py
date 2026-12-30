@@ -19,17 +19,17 @@ DEPT_MAPPING = {
     "Damaged in Transit": "Returns & Warehouse",
     "Not as Described": "Returns & Warehouse",
     "Size/Fit Mismatch": "Returns & Warehouse",
-    "Late Delivery": "Logistic / Delivery",
-    "Wrong Item Delivered": "Logistic / Delivery",
+    "Late Delivery": "Logistics",
+    "Wrong Item Delivered": "Logistics",
     "Billing Issue": "Billing & Finance",
-    "Other": "Sales / Pre-order",
+    "Other": "Sales",
 
     # From customer_support_tickets_clean.csv & customer_support_tickets.csv (Ticket Type)
     "Technical issue": "Technical Support",
     "Billing inquiry": "Billing & Finance",
     "Refund request": "Billing & Finance",
     "Cancellation request": "Returns & Warehouse",
-    "Product inquiry": "Sales / Pre-order",
+    "Product inquiry": "Sales",
 
     # From dataset-tickets-multi-lang-4-20k.csv (queue)
     "Technical Support": "Technical Support",
@@ -38,9 +38,9 @@ DEPT_MAPPING = {
     "Service Outages and Maintenance": "Technical Support",
     "Returns and Exchanges": "Returns & Warehouse",
     "Billing and Payments": "Billing & Finance",
-    "Sales and Pre-Sales": "Sales / Pre-order",
-    "Customer Service": "Sales / Pre-order",
-    "General Inquiry": "Sales / Pre-order",
+    "Sales and Pre-Sales": "Sales",
+    "Customer Service": "Sales",
+    "General Inquiry": "Sales",
 }
 
 VALID_PRIORITIES = {"Critical", "High", "Medium", "Low"}

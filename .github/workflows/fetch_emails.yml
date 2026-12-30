@@ -31,5 +31,5 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_PASS: ${{ secrets.GMAIL_PASS }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          USE_MOCK_FALLBACK: "false"
+          USE_MOCK_FALLBACK: "true" #make it false when using IMAP
         run: python -m services.gmail_fetcher --once

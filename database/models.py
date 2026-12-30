@@ -67,9 +67,11 @@ def seed_users():
     mock_users = [
         User(username="manager_admin", password_hash=hash_pwd("manager123"), role="Manager"),
         User(username="tech_agent", password_hash=hash_pwd("tech123"), role="Technical Support"),
-        User(username="billing_agent", password_hash=hash_pwd("billing123"), role="Billing & Payments"),
+        User(username="billing_agent", password_hash=hash_pwd("billing123"), role="Billing & Finance"),
         User(username="logistics_agent", password_hash=hash_pwd("logistics123"), role="Logistics"),
-        User(username="sales_agent", password_hash=hash_pwd("sales123"), role="Sales")
+        User(username="sales_agent", password_hash=hash_pwd("sales123"), role="Sales"),
+        User(username="returns&ware_agent", password_hash=hash_pwd("r&w123"), role="Returns & Warehouse")
+
     ]
     
     session.add_all(mock_users)

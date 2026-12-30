@@ -175,6 +175,8 @@ def render_department_view(db_session, Ticket, Feedback, user_department):
         else:
             st.info("No tickets closed during this monitoring sequence.")
 
+
+
     # --------------- 4. Integrated Agent Action Center ---------------
     if selected_id and active_lookup_df is not None:
         # Cast tracking IDs cleanly to prevent type evaluation drops

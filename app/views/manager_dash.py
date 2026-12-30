@@ -206,7 +206,7 @@ def render_manager_view(db_session, Ticket, Feedback):
                         
                         col_dept, col_prio = st.columns(2)
                         with col_dept:
-                            all_depts = ["Technical Support", "Billing & Payments", "Human Resources", "Sales"]
+                            all_depts = ["Technical Support", "Billing & Finance", "Return & Warehouse","Logistics","Return & Warehouse", "Sales"]
                             # current_dept_idx = all_depts.index(target_ticket.assigned_department) if target_ticket.assigned_department in all_depts else 0
                             depts_list = [d for d in all_depts if d != target_ticket.assigned_department]
                             new_dept = st.selectbox("Reassign Department Pipeline:", depts_list, index=0)
