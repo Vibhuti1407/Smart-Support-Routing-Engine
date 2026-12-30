@@ -15,8 +15,8 @@ def get_secret(key: str, default: str = "") -> str:
         pass
     return default
 
-GMAIL_USER = os.getenv("GMAIL_USER", "")
-GMAIL_PASS = os.getenv("GMAIL_PASS", "")
+GMAIL_USER = get_secret("GMAIL_USER", "")
+GMAIL_PASS = get_secret("GMAIL_PASS", "")
 
 def send_resolution_email(customer_email, ticket_subject, resolution_reason):
     """

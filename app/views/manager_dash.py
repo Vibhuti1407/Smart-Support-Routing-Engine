@@ -71,7 +71,7 @@ def render_manager_view(db_session, Ticket, Feedback):
 
     # --------------- Global Sidebar Filters ---------------
     st.sidebar.header("🔍 Global Filters")    
-    departments = ["All"] + ["Technical Support", "Billing & Payments", "Human Resources", "Sales"]
+    departments = ["All"] + ["Technical Support", "Returns & Warehouse", "Logistics", "Billing & Finance", "Sales"]
     selected_dept = st.sidebar.selectbox("Filter by Department", departments)    
     priorities = ["All"] + ["Critical", "High", "Medium", "Low"]
     selected_prio = st.sidebar.selectbox("Filter by Priority", priorities)

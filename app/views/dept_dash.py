@@ -97,9 +97,9 @@ def render_department_view(db_session, Ticket, Feedback, user_department):
     now = datetime.now()
     twenty_four_hours_ago = now - timedelta(hours=24)
     
-    cnt_new = len(df_raw[df_raw["status"] == "Assigned"])
-    cnt_pending = len(df_raw[df_raw["status"] == "Pending"])
-    cnt_sla_breach = len(df_raw[(df_raw["status"].isin(["Assigned", "Pending"])) & (df_raw["arrival_time"] < twenty_four_hours_ago)])
+    cnt_new = len(df[df["status"] == "Assigned"])
+    cnt_pending = len(df[df["status"] == "Pending"])
+    cnt_sla_breach = len(df[(df["status"].isin(["Assigned", "Pending"])) & (df["arrival_time"] < twenty_four_hours_ago)])
 
     kpi1, kpi2, kpi3, kpi4 = st.columns(4, gap="medium")
     with kpi1:
@@ -122,9 +122,9 @@ def render_department_view(db_session, Ticket, Feedback, user_department):
     tab_new, tab_pending, tab_completed = st.tabs(["🆕 New / Assigned Queue", "⏳ Pending / In-Progress", "✅ Completed Registry"])
 
     # Create dynamic sub-tables for the tabs
-    df_new = df_raw[df_raw["status"] == "Assigned"].reset_index(drop=True)
-    df_pend = df_raw[df_raw["status"] == "Pending"].reset_index(drop=True)
-    df_comp = df_raw[df_raw["status"] == "Completed"].reset_index(drop=True)
+    df_new = df[df["status"] == "Assigned"].reset_index(drop=True)
+    df_pend = df[df["status"] == "Pending"].reset_index(drop=True)
+    df_comp = df[df["status"] == "Completed"].reset_index(drop=True)
     
     selected_id = None
     active_lookup_df = None
