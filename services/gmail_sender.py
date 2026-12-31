@@ -42,7 +42,7 @@ def send_resolution_email(customer_email, ticket_subject, resolution_reason):
     Thank you for your patience and for helping us improve our system!
     
     Best regards,
-    Automated AI Support Routing Engine
+    Smart Support Routing Engine
     """
     
     msg.attach(MIMEText(body, 'plain'))
